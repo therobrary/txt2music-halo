@@ -194,11 +194,12 @@ __global__ void y2_kv_write_one_kernel(
     v_cache[(size_t)p * kKVDim + i] = v_in[i];
 }
 
-// Split-K GQA decode Stage 1: 16Q heads x 16 splits = 256 blocks (saturates all 40 CUs on gfx1151!)
-// Each block processes a contiguous slice of KV positions [t0, t1), writes partial (m, l, o[128])
-constexpr int kGqaSplits = 16;
+// Ultra-fast Wave32 Split-K GQA decode (ZERO __syncthreads() in KV loop!):
+// 16Q heads x 32 splits = 512 wave32 blocks across 40 CUs -> full LPDDR5X latency hiding!
+// Each wave32 (32 threads) holds 4 bf16 head_dim elems/lane via coalesced 64-bit loads.
+constexpr int kGqaSplits = 32;
 
-__global__ __launch_bounds__(128) void y2_gqa_decode_splitk_s1(
+__global__ __launch_bounds__(32) void y2_gqa_decode_splitk_s1(
     const hip_bfloat16* __restrict__ q,       // [16, 128]
     const hip_bfloat16* __restrict__ k_cache, // [max_ctx, 8, 128]
     const hip_bfloat16* __restrict__ v_cache, // [max_ctx, 8, 128]
@@ -209,53 +210,68 @@ __global__ __launch_bounds__(128) void y2_gqa_decode_splitk_s1(
     int qh = blockIdx.x;
     int sp = blockIdx.y;
     int kvh = qh >> 1;
-    int d = threadIdx.x; // 0..127
-    int lane = d & 31;
-    int warp = d >> 5;
+    int lane = threadIdx.x; // 0..31 -> handles dims [lane*4 .. lane*4+3]
+    int d4 = lane * 4;
     int seq_len = (*d_pos) + 1;
     int chunk = (seq_len + kGqaSplits - 1) / kGqaSplits;
     int t0 = sp * chunk;
     int t1 = min(seq_len, t0 + chunk);
+    float* po = part_o + (qh * kGqaSplits + sp) * kHeadDim + d4;
     if (t0 >= t1) {
-        if (d == 0) {
+        if (lane == 0) {
             part_m[qh * kGqaSplits + sp] = -1e30f;
             part_l[qh * kGqaSplits + sp] = 0.0f;
         }
-        part_o[(qh * kGqaSplits + sp) * kHeadDim + d] = 0.0f;
+        po[0] = 0.0f; po[1] = 0.0f; po[2] = 0.0f; po[3] = 0.0f;
         return;
     }
 
     const float scale = 0.08838834764831845f;
-    float qv = static_cast<float>(q[qh * kHeadDim + d]) * scale;
-    float m = -1e30f, l = 0.0f, acc = 0.0f;
-    __shared__ float warp_sum[4];
+    union { uint64_t u; hip_bfloat16 b[4]; } qu, ku, vu;
+    qu.u = *reinterpret_cast<const uint64_t*>(q + qh * kHeadDim + d4);
+    float q0 = static_cast<float>(qu.b[0]) * scale;
+    float q1 = static_cast<float>(qu.b[1]) * scale;
+    float q2 = static_cast<float>(qu.b[2]) * scale;
+    float q3 = static_cast<float>(qu.b[3]) * scale;
+
+    float m = -1e30f, l = 0.0f;
+    float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+    const size_t kv_stride = (size_t)kKVHeads * kHeadDim;
+    const hip_bfloat16* k_base = k_cache + (size_t)kvh * kHeadDim + d4;
+    const hip_bfloat16* v_base = v_cache + (size_t)kvh * kHeadDim + d4;
 
     for (int t = t0; t < t1; ++t) {
-        const hip_bfloat16* kt = k_cache + ((size_t)t * kKVHeads + kvh) * kHeadDim;
-        const hip_bfloat16* vt = v_cache + ((size_t)t * kKVHeads + kvh) * kHeadDim;
-        float prod = qv * static_cast<float>(kt[d]);
-        for (int off = 16; off > 0; off >>= 1) prod += __shfl_xor(prod, off, 32);
-        if (lane == 0) warp_sum[warp] = prod;
-        __syncthreads();
-        float score = warp_sum[0] + warp_sum[1] + warp_sum[2] + warp_sum[3];
+        ku.u = *reinterpret_cast<const uint64_t*>(k_base + (size_t)t * kv_stride);
+        vu.u = *reinterpret_cast<const uint64_t*>(v_base + (size_t)t * kv_stride);
+        float score = q0 * static_cast<float>(ku.b[0])
+                    + q1 * static_cast<float>(ku.b[1])
+                    + q2 * static_cast<float>(ku.b[2])
+                    + q3 * static_cast<float>(ku.b[3]);
+        for (int off = 16; off > 0; off >>= 1) score += __shfl_xor(score, off, 32);
         if (t == t0) {
             m = score;
             l = 1.0f;
-            acc = static_cast<float>(vt[d]);
+            a0 = static_cast<float>(vu.b[0]);
+            a1 = static_cast<float>(vu.b[1]);
+            a2 = static_cast<float>(vu.b[2]);
+            a3 = static_cast<float>(vu.b[3]);
         } else {
             float m_new = fmaxf(m, score);
             float alpha = expf(m - m_new);
             float p = expf(score - m_new);
             l = l * alpha + p;
-            acc = acc * alpha + p * static_cast<float>(vt[d]);
+            a0 = a0 * alpha + p * static_cast<float>(vu.b[0]);
+            a1 = a1 * alpha + p * static_cast<float>(vu.b[1]);
+            a2 = a2 * alpha + p * static_cast<float>(vu.b[2]);
+            a3 = a3 * alpha + p * static_cast<float>(vu.b[3]);
             m = m_new;
         }
     }
-    if (d == 0) {
+    if (lane == 0) {
         part_m[qh * kGqaSplits + sp] = m;
         part_l[qh * kGqaSplits + sp] = l;
     }
-    part_o[(qh * kGqaSplits + sp) * kHeadDim + d] = acc;
+    po[0] = a0; po[1] = a1; po[2] = a2; po[3] = a3;
 }
 
 __global__ __launch_bounds__(128) void y2_gqa_decode_splitk_s2(
@@ -1083,7 +1099,7 @@ struct HaloYue2Engine {
             hip_bfloat16* vc = v_cache + (size_t)l * kv_layer_stride;
             hipLaunchKernelGGL(y2_kv_write_one_kernel, dim3(kKVDim / blk), dim3(blk), 0, stream,
                                d_k, d_v, kc, vc, d_pos);
-            hipLaunchKernelGGL(y2_gqa_decode_splitk_s1, dim3(kQHeads, kGqaSplits), dim3(128), 0, stream,
+            hipLaunchKernelGGL(y2_gqa_decode_splitk_s1, dim3(kQHeads, kGqaSplits), dim3(32), 0, stream,
                                d_q, kc, vc, d_gqa_part_o, d_gqa_part_m, d_gqa_part_l, d_pos);
             hipLaunchKernelGGL(y2_gqa_decode_splitk_s2, dim3(kQHeads), dim3(128), 0, stream,
                                d_gqa_part_o, d_gqa_part_m, d_gqa_part_l, d_attn);

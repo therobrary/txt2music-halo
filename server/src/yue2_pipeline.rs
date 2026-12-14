@@ -16,7 +16,6 @@ const ABC_START: i32 = 151847;
 const ABC_END: i32 = 151848;
 const MUSIC_START: i32 = 151851;
 const MUSIC_END: i32 = 151852;
-const CODEC_OFFSET: i32 = 151853;
 const CODEC_SIZE: usize = 32768;
 const VOCAB_SIZE: usize = 184704;
 const SAMPLE_RATE: u32 = 48000;
@@ -342,14 +341,18 @@ impl Yue2Pipeline {
         let lm_plan_sec = t_plan.elapsed().as_secs_f64();
 
         // Semantic codec generation (25 Hz, restricted 32769 vocab = [MUSIC_END, CODEC_OFFSET..+32768))
+        // Honor natural MUSIC_END after min_frames (200 = 8s, matching upstream yue2_generation_config.json)
+        // and use duration_seconds as the upper cap (max_frames), avoiding forced silent/static tails!
         let t_music = Instant::now();
         let sub_len = CODEC_SIZE + 1;
+        let min_frames = 200usize.min(target_frames);
         let mut codec_tokens: Vec<i32> = Vec::with_capacity(target_frames);
         let mut recent_rel: Vec<usize> = Vec::new();
         for step in 0..target_frames {
             self.engine.copy_logits(&mut self.logits_buf[..sub_len])?;
-            // Force exact requested duration by forbidding MUSIC_END until target_frames
-            self.logits_buf[0] = f32::NEG_INFINITY;
+            if step < min_frames {
+                self.logits_buf[0] = f32::NEG_INFINITY;
+            }
             let win_start = recent_rel.len().saturating_sub(50);
             let rel = sample_top_k_top_p(
                 &mut self.logits_buf[..sub_len],
@@ -361,12 +364,18 @@ impl Yue2Pipeline {
                 &mut rng,
             );
             let tok = MUSIC_END + rel as i32;
+            if tok == MUSIC_END {
+                break;
+            }
             codec_tokens.push(tok);
             recent_rel.push(rel);
             if step + 1 < target_frames {
                 self.engine.decode_step(tok, pos)?;
                 pos += 1;
             }
+        }
+        if codec_tokens.is_empty() {
+            return Err("YuE2 emitted MUSIC_END before producing any codec tokens".to_string());
         }
         let lm_music_sec = t_music.elapsed().as_secs_f64();
         let lm_music_tok_s = codec_tokens.len() as f64 / lm_music_sec.max(1e-6);
