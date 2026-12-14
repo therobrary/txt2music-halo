@@ -523,20 +523,6 @@ __global__ void y2_add_inplace_kernel(hip_bfloat16* __restrict__ a, const hip_bf
     if (i < n) a[i] = hip_bfloat16(static_cast<float>(a[i]) + static_cast<float>(b[i]));
 }
 
-__global__ void y2_embed_lookup_kernel(
-    const hip_bfloat16* __restrict__ table,
-    const int32_t* __restrict__ ids,
-    hip_bfloat16* __restrict__ out,
-    int T) {
-    size_t idx = (size_t)blockIdx.x * blockDim.x + threadIdx.x;
-    size_t total = (size_t)T * kHidden;
-    if (idx >= total) return;
-    int t = (int)(idx / kHidden);
-    int j = (int)(idx % kHidden);
-    int tok = ids[t];
-    out[idx] = table[(size_t)tok * kHidden + j];
-}
-
 __global__ void y2_bf16_to_f32_kernel(const hip_bfloat16* __restrict__ in, float* __restrict__ out, int n) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i < n) out[i] = static_cast<float>(in[i]);
@@ -711,7 +697,8 @@ struct HaloYue2Engine {
     std::string last_err;
 
     // AR weights
-    hip_bfloat16* embed_tokens = nullptr;
+    HaloStFile st_ar;
+    const hip_bfloat16* embed_mmap = nullptr; // [kVocab, kHidden] BF16 demand-paged via mmap
     ArLayerW ar_layers[kLayers];
     hip_bfloat16* final_norm = nullptr;
     QLinear lm_head;
@@ -1025,16 +1012,17 @@ struct HaloYue2Engine {
     int ar_prefill_internal(const int32_t* token_ids, int length, bool compute_logits) {
         if (length <= 0 || length > max_ctx) return -1;
         if (ensure_seq((size_t)length) != 0) return -1;
-        if (d_ids_buf == nullptr || cap_ids < (size_t)length) {
-            if (d_ids_buf) (void)hipFree(d_ids_buf);
-            Y2_HIP_CHECK(hipMalloc(&d_ids_buf, (size_t)length * sizeof(int32_t)));
-            cap_ids = (size_t)length;
-        }
-        Y2_HIP_CHECK(hipMemcpyAsync(d_ids_buf, token_ids, (size_t)length * sizeof(int32_t), hipMemcpyHostToDevice, stream));
         int blk = 256;
         size_t nh = (size_t)length * kHidden;
-        hipLaunchKernelGGL(y2_embed_lookup_kernel, dim3((int)((nh + blk - 1) / blk)), dim3(blk), 0, stream,
-                           embed_tokens, d_ids_buf, d_h, length);
+        std::vector<hip_bfloat16> h_emb(nh);
+        for (int s = 0; s < length; ++s) {
+            int tid = token_ids[s];
+            if (tid < 0 || tid >= kVocab) tid = 0;
+            std::memcpy(h_emb.data() + (size_t)s * kHidden,
+                        embed_mmap + (size_t)tid * kHidden,
+                        (size_t)kHidden * sizeof(hip_bfloat16));
+        }
+        Y2_HIP_CHECK(hipMemcpyAsync(d_h, h_emb.data(), nh * sizeof(hip_bfloat16), hipMemcpyHostToDevice, stream));
 
         const size_t kv_layer_stride = (size_t)max_ctx * kKVDim;
         for (int l = 0; l < kLayers; ++l) {
@@ -1085,8 +1073,7 @@ struct HaloYue2Engine {
         if (ensure_seq(1) != 0) return -1;
         Y2_HIP_CHECK(hipStreamBeginCapture(stream, hipStreamCaptureModeGlobal));
         int blk = 256;
-        hipLaunchKernelGGL(y2_embed_lookup_kernel, dim3(kHidden / blk), dim3(blk), 0, stream,
-                           embed_tokens, d_tok_id, d_h, 1);
+        // d_h is uploaded directly from demand-paged embed_mmap before hipGraphLaunch
         const size_t kv_layer_stride = (size_t)max_ctx * kKVDim;
         for (int l = 0; l < kLayers; ++l) {
             const auto& L = ar_layers[l];
@@ -1193,12 +1180,14 @@ static double clamped_logit(double t) {
 extern "C" {
 
 HaloYue2Engine* halo_yue2_create(const char* ar_path, const char* nar_path, int max_ctx) {
-    HaloStFile st_ar, st_nar;
-    if (!st_ar.open_file(ar_path) || !st_nar.open_file(nar_path)) {
+    HaloStFile st_nar;
+    auto* e = new HaloYue2Engine();
+    if (!e->st_ar.open_file(ar_path) || !st_nar.open_file(nar_path)) {
         std::fprintf(stderr, "[yue2] failed opening %s or %s\n", ar_path, nar_path);
+        halo_yue2_destroy(e);
         return nullptr;
     }
-    auto* e = new HaloYue2Engine();
+    HaloStFile& st_ar = e->st_ar;
     e->max_ctx = (max_ctx > 0) ? max_ctx : 8192;
     if (hipStreamCreate(&e->stream) != hipSuccess || hipblasLtCreate(&e->lt) != HIPBLAS_STATUS_SUCCESS) {
         halo_yue2_destroy(e);
@@ -1222,9 +1211,17 @@ HaloYue2Engine* halo_yue2_create(const char* ar_path, const char* nar_path, int 
         return nullptr;
     }
 
-    // Load AR weights
-    if (load_raw_gpu(st_ar, "model.embed_tokens.weight", (void**)&e->embed_tokens) != 0 ||
-        load_raw_gpu(st_ar, "model.norm.weight", (void**)&e->final_norm) != 0 ||
+    // Load AR weights (demand-page embed_tokens via mmap — saves ~608 MiB GPU GTT!)
+    const auto* emb_meta = st_ar.find("model.embed_tokens.weight");
+    const size_t emb_bytes = (size_t)kVocab * kHidden * sizeof(hip_bfloat16);
+    if (!emb_meta || emb_meta->off1 - emb_meta->off0 != emb_bytes) {
+        std::fprintf(stderr, "[yue2] missing or wrong-size model.embed_tokens.weight\n");
+        halo_yue2_destroy(e);
+        return nullptr;
+    }
+    e->embed_mmap = reinterpret_cast<const hip_bfloat16*>(st_ar.data_base + emb_meta->off0);
+    madvise(st_ar.mapped, st_ar.file_sz, MADV_RANDOM);
+    if (load_raw_gpu(st_ar, "model.norm.weight", (void**)&e->final_norm) != 0 ||
         load_qlinear(st_ar, "lm_head", e->lm_head, kVocab, kHidden) != 0) {
         halo_yue2_destroy(e);
         return nullptr;
@@ -1279,7 +1276,6 @@ HaloYue2Engine* halo_yue2_create(const char* ar_path, const char* nar_path, int 
 void halo_yue2_destroy(HaloYue2Engine* e) {
     if (!e) return;
     e->invalidate_graph();
-    if (e->embed_tokens) (void)hipFree(e->embed_tokens);
     if (e->final_norm) (void)hipFree(e->final_norm);
     free_qlinear(e->lm_head);
     for (int l = 0; l < kLayers; ++l) {
@@ -1339,11 +1335,13 @@ int halo_yue2_prefill(HaloYue2Engine* e, const int32_t* token_ids, int length) {
 
 int halo_yue2_decode_step(HaloYue2Engine* e, int32_t token_id, int position) {
     if (!e || position < 0 || position >= e->max_ctx) return -1;
-    Y2_HIP_CHECK(hipMemcpyAsync(e->d_tok_id, &token_id, sizeof(int32_t), hipMemcpyHostToDevice, e->stream));
-    Y2_HIP_CHECK(hipMemcpyAsync(e->d_pos, &position, sizeof(int32_t), hipMemcpyHostToDevice, e->stream));
     if (!e->dec_exec || e->graph_vocab_start != e->vocab_start || e->graph_vocab_count != e->vocab_count) {
         if (e->capture_decode_graph() != 0) return -1;
     }
+    int tid = (token_id >= 0 && token_id < kVocab) ? token_id : 0;
+    Y2_HIP_CHECK(hipMemcpyAsync(e->d_h, e->embed_mmap + (size_t)tid * kHidden,
+                                (size_t)kHidden * sizeof(hip_bfloat16), hipMemcpyHostToDevice, e->stream));
+    Y2_HIP_CHECK(hipMemcpyAsync(e->d_pos, &position, sizeof(int32_t), hipMemcpyHostToDevice, e->stream));
     Y2_HIP_CHECK(hipGraphLaunch(e->dec_exec, e->stream));
     return 0;
 }
