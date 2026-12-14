@@ -1,0 +1,29 @@
+{
+  "host": "library",
+  "service": "audio-yue2-music (:8232)",
+  "model": "yue2-3b-q8_0.gguf",
+  "results": [
+    {
+      "id": "yue2_vocal_30s",
+      "requested_duration_s": 30,
+      "actual_duration_s": 30.0,
+      "sample_rate": 48000,
+      "channels": 2,
+      "wall_s": 48.08,
+      "rtf": 1.603,
+      "peak_gtt_gib": 19.47,
+      "sha256": "db7168cb51d3fb343679943bcd1d5413ecf13bf879cb9863cd06fffe95d258d0"
+    },
+    {
+      "id": "yue2_vocal_60s",
+      "requested_duration_s": 60,
+      "actual_duration_s": 60.0,
+      "sample_rate": 48000,
+      "channels": 2,
+      "wall_s": 32.05,
+      "rtf": 0.534,
+      "peak_gtt_gib": 19.93,
+      "sha256": "425700ffc25e60043c9f4f48f28e378eed9149d1f9b4943063f64e1090b5189e"
+    }
+  ]
+}

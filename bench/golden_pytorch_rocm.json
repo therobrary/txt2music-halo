@@ -1,0 +1,94 @@
+{
+  "device": "AMD Radeon 8060S Graphics",
+  "torch": "2.15.0+rocm10.2.0",
+  "hip": "7.17.26434",
+  "mem_start_gib": 41.49,
+  "lm": {
+    "d2": {
+      "load_sec": 1.586,
+      "prefill_sec": 8.8013,
+      "decode_sec": 2.461,
+      "decode_tok_s": 25.59,
+      "prefill_logits_norm": 2099.4241,
+      "first_8_tokens": [
+        198,
+        53,
+        25,
+        9437,
+        264551,
+        264551,
+        264551,
+        264551
+      ]
+    },
+    "d1": {
+      "load_sec": 0.807,
+      "prefill_sec": 0.1047,
+      "decode_sec": 0.259,
+      "decode_tok_s": 27.01,
+      "prefill_logits_norm": 2040.4197,
+      "first_8_tokens": [
+        198,
+        53,
+        25,
+        9437,
+        254188,
+        254188,
+        254188,
+        254188
+      ]
+    },
+    "d3": {
+      "load_sec": 0.754,
+      "prefill_sec": 0.1924,
+      "decode_sec": 0.323,
+      "decode_tok_s": 21.66,
+      "prefill_logits_norm": 2155.1902,
+      "first_8_tokens": [
+        198,
+        53,
+        25,
+        9437,
+        277756,
+        248655,
+        277756,
+        248655
+      ]
+    }
+  },
+  "dit": {
+    "load_sec": 28.894,
+    "condition_sec": 0.675,
+    "window_768_sec": 4.029,
+    "nfe": 16,
+    "gdn_backend": "transformers.models.qwen3_5.modeling_qwen3_5.torch_chunk_gated_delta_rule",
+    "conv_backend": null,
+    "latent_shape": [
+      768,
+      128
+    ],
+    "latent_rms": 0.448398
+  },
+  "decoder": {
+    "f32": {
+      "load_sec": 3.16,
+      "decode_768_sec": 53.583,
+      "shape": [
+        1474560,
+        2
+      ],
+      "rms": 0.15513
+    },
+    "f16": {
+      "load_sec": 0.729,
+      "decode_768_sec": 29.276,
+      "shape": [
+        1474560,
+        2
+      ],
+      "rms": 0.155102
+    },
+    "f16_vs_f32_snr_db": 52.9
+  },
+  "mem_end_gib": 35.7
+}

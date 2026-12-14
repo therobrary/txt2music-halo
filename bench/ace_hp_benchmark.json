@@ -1,0 +1,35 @@
+{
+  "host": "library (AMD Ryzen AI MAX+ 395 / Radeon 8060S gfx1151, ROCm 10.2.0)",
+  "image": "txt2music-halo:gfx1151 (1.02 GB, FROM rocm102-min:gfx1151, zero Python/PyTorch/MIOpen/rocFFT)",
+  "profile": "ace-hp (W8A16 LM + W8A16 Text Encoders + BF16 DiT + FP16 EAR_VAE2 Decoder)",
+  "warm_load_sec": 4.0,
+  "results": {
+    "inst_30s": {
+      "audiocpp_q8_sec": 74.11,
+      "audiocpp_q8_rtf": 2.47,
+      "halo_hp_sec": 21.40,
+      "halo_hp_rtf": 0.713,
+      "speedup_vs_audiocpp": 3.46,
+      "lm_music_tok_s": 81.23,
+      "stages": {"lm_plan": 3.86, "lm_music": 9.23, "text_enc": 0.19, "dit": 3.56, "decoder": 4.55}
+    },
+    "vocal_60s": {
+      "audiocpp_q8_sec": 172.28,
+      "audiocpp_q8_rtf": 2.87,
+      "halo_hp_sec": 42.94,
+      "halo_hp_rtf": 0.716,
+      "speedup_vs_audiocpp": 4.01,
+      "lm_music_tok_s": 80.44,
+      "stages": {"lm_plan": 4.62, "lm_music": 18.65, "text_enc": 0.19, "dit": 10.47, "decoder": 9.00}
+    },
+    "vocal_180s": {
+      "audiocpp_q8_sec": 526.81,
+      "audiocpp_q8_rtf": 2.93,
+      "halo_hp_sec": 124.72,
+      "halo_hp_rtf": 0.693,
+      "speedup_vs_audiocpp": 4.22,
+      "lm_music_tok_s": 77.71,
+      "stages": {"lm_plan": 5.16, "lm_music": 57.91, "text_enc": 0.20, "dit": 35.01, "decoder": 26.42}
+    }
+  }
+}

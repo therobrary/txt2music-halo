@@ -1,0 +1,19 @@
+{
+  "host": "library (AMD Ryzen AI MAX+ 395 / Radeon 8060S gfx1151, ROCm 10.2.0)",
+  "image": "txt2music-halo:gfx1151 (1.02 GB, shared libhalo_music.a, hipBLASLt BF16 WMMA NAR Attention)",
+  "baseline_audiocpp_q8_0": {
+    "yue2_vocal_30s": {"wall_s": 48.08, "rtf": 1.603, "peak_gtt_gib": 19.47},
+    "yue2_vocal_60s": {"wall_s": 32.05, "rtf": 0.534, "peak_gtt_gib": 19.93}
+  },
+  "yue2_hp": {
+    "profile": "W8A16 AR (HIP Graph + Split-K GQA) + BF16 NAR (16-step midpoint / 32 NFE, hipBLASLt WMMA Attention) + FP16 Oobleck VAE",
+    "yue2_vocal_30s": {"wall_s": 13.92, "rtf": 0.464, "lm_tok_s": 98.38, "nar_s": 5.15, "vae_s": 0.91},
+    "yue2_vocal_60s": {"wall_s": 32.92, "rtf": 0.549, "lm_tok_s": 89.53, "nar_s": 14.05, "vae_s": 1.87}
+  },
+  "yue2_ms": {
+    "profile": "U4A16 g=32 AR (HIP Graph + Split-K GQA) + BF16 NAR (8-step midpoint / 16 NFE, hipBLASLt WMMA Attention) + FP16 Oobleck VAE",
+    "yue2_vocal_30s": {"wall_s": 8.77, "rtf": 0.292, "lm_tok_s": 152.52, "nar_s": 2.75, "vae_s": 0.81},
+    "yue2_vocal_60s": {"wall_s": 20.41, "rtf": 0.340, "lm_tok_s": 135.13, "nar_s": 7.34, "vae_s": 1.74},
+    "yue2_vocal_180s": {"wall_s": 99.56, "rtf": 0.553, "lm_tok_s": 91.02, "nar_s": 45.28, "vae_s": 4.66}
+  }
+}

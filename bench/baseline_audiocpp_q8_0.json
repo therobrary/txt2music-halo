@@ -1,0 +1,90 @@
+{
+  "service": "http://192.168.6.118:8234",
+  "model": "ace-music-v1-flash",
+  "profile": "audio-cpp-ace-6de10a7-q8-hip",
+  "suite": [
+    {
+      "name": "short_smoke",
+      "job_id": "23bd9ef97291463d93c83267b3e8ad01",
+      "status": "succeeded",
+      "wall_submit_to_completed_sec": 74.12663090787828,
+      "peak_memavailable_drop_bytes": 15457820672,
+      "peak_gtt_used_bytes": 20017733632,
+      "audio_download_sec": 0.0030615960713475943,
+      "sample_rate": 48000,
+      "channels": 2,
+      "duration_sec": 15.0,
+      "non_silence_rms": 0.15328268497070738,
+      "wav_sha256": "c8c6513e557184b51be435e29519a96d4f8e96fc251918df62eaab2a60700709",
+      "wav_bytes": 2880044,
+      "rtf": 4.941775393858552
+    },
+    {
+      "name": "inst_30s",
+      "job_id": "283ae5af4b354eb1b6efe8e1e32c12c9",
+      "status": "succeeded",
+      "wall_submit_to_completed_sec": 74.11454810784198,
+      "peak_memavailable_drop_bytes": 15465435136,
+      "peak_gtt_used_bytes": 20065968128,
+      "audio_download_sec": 0.004298666957765818,
+      "sample_rate": 48000,
+      "channels": 2,
+      "duration_sec": 30.0,
+      "non_silence_rms": 0.15137045323101617,
+      "wav_sha256": "a3f29dda47f5dff0d73e650635f4e73b161363b05379bf5a8ba8277c3a8d7d82",
+      "wav_bytes": 5760044,
+      "rtf": 2.470484936928066
+    },
+    {
+      "name": "vocal_60s",
+      "job_id": "36c9d7f5dd0d40398a5260a200e300fa",
+      "status": "succeeded",
+      "wall_submit_to_completed_sec": 172.27504516090266,
+      "peak_memavailable_drop_bytes": 15749120000,
+      "peak_gtt_used_bytes": 20089036800,
+      "audio_download_sec": 0.003939599962905049,
+      "sample_rate": 48000,
+      "channels": 2,
+      "duration_sec": 60.0,
+      "non_silence_rms": 0.1733616880544381,
+      "wav_sha256": "0ab9524267aa20090d5aabd72a0f79e344e4e297c50e83f2f9e50d75b0321aef",
+      "wav_bytes": 11520044,
+      "rtf": 2.871250752681711
+    },
+    {
+      "name": "vocal_180s",
+      "job_id": "f27967ab8c9e49c7bc39ae50c5222f12",
+      "status": "succeeded",
+      "wall_submit_to_completed_sec": 526.8061047538649,
+      "peak_memavailable_drop_bytes": 16154009600,
+      "peak_gtt_used_bytes": 20177117184,
+      "audio_download_sec": 0.009146478027105331,
+      "sample_rate": 48000,
+      "channels": 2,
+      "duration_sec": 179.92,
+      "non_silence_rms": 0.1684922680487588,
+      "wav_sha256": "fa5f157587e94ac9320329ed98b3739d7a6c3e665ea8dfe028444ee8956e4f51",
+      "wav_bytes": 34544684,
+      "rtf": 2.9280019161508726
+    }
+  ],
+  "score_request": {
+    "http_status": 422,
+    "response": "{\"detail\": [{\"loc\": [\"body\", \"field\"], \"type\": \"extra_forbidden\"}, {\"loc\": [\"body\", \"field\"], \"type\": \"extra_forbidden\"}]}"
+  },
+  "memory_summary": {
+    "resource_floor_bytes": 12884901888,
+    "start_stats": {
+      "mem_available_bytes": 43615645696,
+      "gtt_used_bytes": 7244079104,
+      "gtt_total_bytes": 51539607552
+    },
+    "minimum_memavailable_bytes": 26222809088,
+    "maximum_gtt_used_bytes": 20177117184,
+    "end_stats": {
+      "mem_available_bytes": 26866958336,
+      "gtt_used_bytes": 20137271296,
+      "gtt_total_bytes": 51539607552
+    }
+  }
+}

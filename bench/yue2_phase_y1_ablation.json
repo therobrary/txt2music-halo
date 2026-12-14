@@ -1,0 +1,50 @@
+{
+  "ar_bf16_prefill_ms": 487.38,
+  "ar_bf16_decode_tok_s": 39.27,
+  "nar_ablation": {
+    "midpoint_32_64nfe": {
+      "wall_s": 3.55,
+      "cos": 1.0,
+      "snr_db": 120.0
+    },
+    "midpoint_16_32nfe": {
+      "wall_s": 1.75,
+      "cos": 0.999883,
+      "snr_db": 36.09
+    },
+    "midpoint_12_24nfe": {
+      "wall_s": 1.32,
+      "cos": 0.999699,
+      "snr_db": 31.96
+    },
+    "midpoint_8_16nfe": {
+      "wall_s": 0.88,
+      "cos": 0.99903,
+      "snr_db": 26.89
+    },
+    "midpoint_6_12nfe": {
+      "wall_s": 0.66,
+      "cos": 0.997603,
+      "snr_db": 23.03
+    }
+  },
+  "ar_w8a16": {
+    "full_cos": 0.999972,
+    "top64_cos": 0.999989,
+    "top10_overlap": 10,
+    "argmax_match": true
+  },
+  "ar_u4a16_g32": {
+    "full_cos": 0.999738,
+    "top64_cos": 0.999671,
+    "top10_overlap": 10,
+    "argmax_match": true
+  },
+  "vae": {
+    "frames": 200,
+    "fp32_s": 19.3,
+    "fp16_s": 8.81,
+    "fp16_finite": true,
+    "fp16_snr_db": 3.49
+  }
+}

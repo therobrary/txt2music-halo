@@ -1,0 +1,45 @@
+{
+  "description": "Fixed Phase 0 benchmark suite. Seed and inputs remain stable for comparisons.",
+  "score_support": {
+    "audio-ace-music": "generate_score is rejected with HTTP 422 (extra_forbidden).",
+    "txt2music-halo": "generate_score will be supported natively."
+  },
+  "prompts": [
+    {
+      "name": "short_smoke",
+      "duration_seconds": 15,
+      "lyrics": "[instrumental]",
+      "style": "15-second instrumental short smoke test, gentle piano and cello, clean acoustic recording.",
+      "seed": 42
+    },
+    {
+      "name": "inst_30s",
+      "duration_seconds": 30,
+      "lyrics": "[instrumental]",
+      "style": "Warm acoustic piano and cello trio, 92 BPM, D minor. Instrumental, intimate room recording, lyrical and expressive.",
+      "seed": 42
+    },
+    {
+      "name": "vocal_60s",
+      "duration_seconds": 60,
+      "lyrics": "[Verse]\nWe found a little light beneath the city rain\nA melody to carry us through the night again\n[Chorus]\nWe are alive, we are becoming\nHearts like a drum, the morning coming",
+      "style": "Upbeat indie pop with English female vocals, bright guitars, driving drums, memorable melodic chorus.",
+      "seed": 42
+    },
+    {
+      "name": "vocal_180s",
+      "duration_seconds": 180,
+      "lyrics": "[Verse 1]\nNeon rivers carry dreams across the midnight street\nWe chase the fading echoes where the skyline and the silence meet\n[Chorus]\nHold on to the stars, let the night unfold\nWe are more than the stories we were told\n[Verse 2]\nThrough the silver haze we find another road\nEvery heartbeat lifts the weight we used to hold\n[Chorus]\nHold on to the stars, let the night unfold\nWe are more than the stories we were told\n[Bridge]\nWhen the last light trembles, we will still remain\nTurning every ending into something we can name\n[Chorus]\nHold on to the stars, let the night unfold\nWe are more than the stories we were told",
+      "style": "Cinematic synthwave ballad with male vocals, atmospheric analog synths, pulsing bass and spacious drums; emotional, polished soundtrack production.",
+      "seed": 42
+    },
+    {
+      "name": "vocal_180s_abc",
+      "duration_seconds": 180,
+      "lyrics": "[Verse 1]\nNeon rivers carry dreams across the midnight street\nWe chase the fading echoes where the skyline and the silence meet\n[Chorus]\nHold on to the stars, let the night unfold\nWe are more than the stories we were told\n[Verse 2]\nThrough the silver haze we find another road\nEvery heartbeat lifts the weight we used to hold\n[Chorus]\nHold on to the stars, let the night unfold\nWe are more than the stories we were told\n[Bridge]\nWhen the last light trembles, we will still remain\nTurning every ending into something we can name\n[Chorus]\nHold on to the stars, let the night unfold\nWe are more than the stories we were told",
+      "style": "Cinematic synthwave ballad with male vocals, atmospheric analog synths, pulsing bass and spacious drums; emotional, polished soundtrack production.",
+      "seed": 42,
+      "generate_score": true
+    }
+  ]
+}

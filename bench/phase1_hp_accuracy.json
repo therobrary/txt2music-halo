@@ -1,0 +1,47 @@
+{
+  "device": "AMD Radeon 8060S Graphics (gfx1151)",
+  "torch": "2.15.0+rocm10.2.0",
+  "hip": "7.17.26434",
+  "decision": "High-Precision uses BF16 activations for LM/TextEncoders/DiT (native gfx1151 v_wmma_f32_16x16x16_bf16 = 59.4 TFLOPS, avoids FP16 NaN overflow in lyric_encoder mlp.down_proj) and FP16 convs + FP32 iSTFT for EAR_VAE2 Audio Decoder.",
+  "lm_w8a16": {
+    "bf16": {
+      "n_quant_layers": 186,
+      "finite": true,
+      "prefill_top64_cos": 0.999604,
+      "prefill_top64_snr_db": 30.4,
+      "prefill_top10_overlap": 9,
+      "argmax_match": true
+    },
+    "fp16": {
+      "n_quant_layers": 186,
+      "finite": true,
+      "prefill_top64_cos": 0.999586,
+      "prefill_top64_snr_db": 29.66,
+      "prefill_top10_overlap": 9,
+      "argmax_match": true
+    }
+  },
+  "dit_enc_w8a16": {
+    "bf16": {
+      "n_enc_quant_layers": 372,
+      "prompt_emb_finite": true,
+      "lyric_emb_finite": true,
+      "latent_finite": true,
+      "prompt_emb_cos": 0.999356,
+      "lyric_emb_cos": 0.999967,
+      "latent_cos": 0.999952,
+      "latent_snr_db": 40.14,
+      "worst_frame_cos": 0.99722,
+      "window_768_sec_eager": 3.957
+    },
+    "fp16": {
+      "lyric_emb_finite": false,
+      "failure": "NaN overflow in lyric_encoder mlp.down_proj (>65504)"
+    }
+  },
+  "decoder_ear_vae2": {
+    "fp16_vs_fp32_snr_db": 52.9,
+    "decode_768_sec_f32_miopen": 53.583,
+    "decode_768_sec_f16_miopen": 29.276
+  }
+}

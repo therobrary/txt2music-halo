@@ -1,0 +1,41 @@
+# Model weights and caches
+models/
+raw_model/
+quant_models/
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.plan
+*.onnx
+*.onnx.data
+
+# Build & virtual environments
+target/
+build/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.o
+*.a
+*.raw
+kernels/test_decoder
+kernels/test_lm
+kernels/test_dit
+kernels/test_text_enc
+kernels/test_yue2
+kernels/test_yue2_vae
+*.wav
+*.flac
+
+# Benchmark & scratch outputs
+bench_outputs/
+golden_fp16/
+bench/images/
+
+# OS & secrets
+.DS_Store
+.env
+*.token
